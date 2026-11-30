@@ -437,6 +437,8 @@ struct ResultView: View {
     let round: SpyRound
     @EnvironmentObject var router: AppRouter
     @EnvironmentObject var settings: AppSettings
+    @EnvironmentObject var store: StoreManager
+    @EnvironmentObject var ads: AdsManager
     @Environment(\.t) var t
 
     var body: some View {
@@ -464,10 +466,14 @@ struct ResultView: View {
                 .padding(4)
             }
             HStack(spacing: 12) {
-                Button { router.goHome() } label: { Text(t("result.home")).frame(maxWidth: .infinity) }
+                Button {
+                    ads.roundFinished(showAds: store.showsAds) { router.goHome() }
+                } label: { Text(t("result.home")).frame(maxWidth: .infinity) }
                     .buttonStyle(GhostButtonStyle())
                     .accessibilityIdentifier("homeButton")
-                Button { game.nextRound() } label: {
+                Button {
+                    ads.roundFinished(showAds: store.showsAds) { game.nextRound() }
+                } label: {
                     Text("🔁 \(t("result.next"))").frame(maxWidth: .infinity).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .buttonStyle(PrimaryButtonStyle())

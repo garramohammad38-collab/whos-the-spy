@@ -1,11 +1,14 @@
 import SwiftUI
 
-/// Subscription screen ("Spy Plus"): weekly / monthly auto-renewing plans.
-/// Shows what is included, price + period, auto-renew terms, Terms of Use and Privacy links,
-/// and Restore — everything App Review requires for subscriptions.
+/// Paywall ("Spy Plus"): night pass (24h), weekly / monthly subscriptions, lifetime,
+/// and — when opened from a locked deck — "watch an ad to unlock it for an hour".
+/// Shows what is included, prices, auto-renew terms, Terms of Use and Privacy links,
+/// and Restore — everything App Review requires.
 struct StoreView: View {
     @EnvironmentObject var router: AppRouter
     @EnvironmentObject var store: StoreManager
+    @EnvironmentObject var ads: AdsManager
+    @EnvironmentObject var settings: AppSettings
     @Environment(\.t) var t
     @Environment(\.openURL) var openURL
 
@@ -45,15 +48,28 @@ struct StoreView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         benefits
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        if store.entitlements.isSubscribed {
+                        if store.entitlements.isSubscribed || store.entitlements.hasLifetime {
                             subscribedCard
                         } else {
+                            if let ends = store.nightPassEnds {
+                                Text(t("store.nightpass.active", Self.timeText(ends, settings)))
+                                    .font(Theme.title(16))
+                                    .foregroundStyle(Theme.ink)
+                                    .padding(12)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .sticker(Color(hex: 0xCAFFBF), radius: 16)
+                                    .accessibilityIdentifier("nightPassActive")
+                            } else if let deck = router.storeDeck, ads.enabled, store.showsAds {
+                                adUnlockButton(deck)
+                            }
+                            PlanCard(product: .nightPass, badge: t("store.nightpass.group"))
                             HStack(alignment: .top, spacing: 12) {
                                 PlanCard(product: .weekly)
                                 PlanCard(product: .monthly, badge: t("store.best"))
                             }
+                            PlanCard(product: .lifetime, badge: t("store.lifetime.badge"))
                         }
-                        if !store.storeAvailable && !store.entitlements.isSubscribed {
+                        if !store.storeAvailable && !store.entitlements.hasAccess {
                             Text(t("store.unavailable"))
                                 .font(Theme.body(13))
                                 .foregroundStyle(Theme.textSecondary)
@@ -77,7 +93,7 @@ struct StoreView: View {
 
     private var benefits: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(t("store.headline"))
+            Text(store.lockedDeckCount > 0 ? t("store.headline.locked", store.lockedDeckCount) : t("store.headline"))
                 .font(Theme.title(20))
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
@@ -98,27 +114,57 @@ struct StoreView: View {
     private var subscribedCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("🎉").font(.system(size: 34))
-            Text(t("store.subscribed"))
+            Text(t(store.entitlements.hasLifetime ? "store.lifetime.owned" : "store.subscribed"))
                 .font(Theme.title(19))
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            Button {
-                openURL(Self.manageURL)
-            } label: {
-                Text(t("store.manage")).frame(maxWidth: .infinity)
+            if store.entitlements.isSubscribed && !store.entitlements.hasLifetime {
+                Button {
+                    openURL(Self.manageURL)
+                } label: {
+                    Text(t("store.manage")).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(PrimaryButtonStyle(color: Theme.ink))
+                .accessibilityIdentifier("manageSubscription")
             }
-            .buttonStyle(PrimaryButtonStyle(color: Theme.ink))
-            .accessibilityIdentifier("manageSubscription")
         }
         .padding(14)
         .frame(maxWidth: .infinity, minHeight: 170, alignment: .leading)
         .sticker(Color(hex: 0xCAFFBF), radius: 20)
     }
 
+    private func adUnlockButton(_ deck: Deck) -> some View {
+        Button {
+            ads.showRewarded { watched in
+                if watched {
+                    store.unlockWithAd(deck)
+                    router.openSetup(deck)
+                } else {
+                    store.lastError = "store.ad.failed"
+                }
+            }
+        } label: {
+            Text(ads.rewardedReady ? t("store.ad.unlock", t(deck.titleKey)) : t("store.ad.loading"))
+                .frame(maxWidth: .infinity)
+                .lineLimit(2).minimumScaleFactor(0.7)
+        }
+        .buttonStyle(PrimaryButtonStyle(color: Theme.ink))
+        .disabled(!ads.rewardedReady || store.isWorking)
+        .accessibilityIdentifier("watchAdButton")
+    }
+
+    static func timeText(_ date: Date, _ settings: AppSettings) -> String {
+        let f = DateFormatter()
+        f.locale = settings.language.locale
+        f.dateStyle = .none
+        f.timeStyle = .short
+        return f.string(from: date)
+    }
+
     private var legal: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(t("store.legal"))
+            Text(t("store.legal") + " " + t("store.legal.oneTime"))
                 .font(Theme.body(11))
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -142,6 +188,16 @@ struct PlanCard: View {
     var badge: String? = nil
     @EnvironmentObject var store: StoreManager
     @Environment(\.t) var t
+
+    private var buttonTitle: String {
+        switch product {
+        case .nightPass: return t("store.nightpass.cta")
+        case .lifetime: return t("store.buy")
+        case .weekly, .monthly: return t("store.subscribe")
+        }
+    }
+
+    private var minHeight: CGFloat { product == .weekly || product == .monthly ? 200 : 150 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -176,17 +232,17 @@ struct PlanCard: View {
                     if store.busy == product {
                         ProgressView().tint(.white)
                     } else {
-                        Text(t("store.subscribe"))
+                        Text(buttonTitle)
                     }
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(PrimaryButtonStyle(color: badge == nil ? Theme.ink : Theme.red))
+            .buttonStyle(PrimaryButtonStyle(color: product == .nightPass || product == .monthly ? Theme.red : Theme.ink))
             .disabled(store.isWorking)
             .accessibilityIdentifier("subscribe.\(product.key)")
         }
         .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 200, alignment: .leading)
-        .sticker(badge == nil ? .white : Color(hex: 0xFFF3B0), radius: 20)
+        .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .leading)
+        .sticker(product == .nightPass || product == .monthly ? Color(hex: 0xFFF3B0) : .white, radius: 20)
     }
 }

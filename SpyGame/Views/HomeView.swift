@@ -3,6 +3,7 @@ import SwiftUI
 struct HomeView: View {
     @EnvironmentObject var router: AppRouter
     @EnvironmentObject var store: StoreManager
+    @EnvironmentObject var ads: AdsManager
     @Environment(\.t) var t
     @State private var showHowTo = false
 
@@ -43,7 +44,7 @@ struct HomeView: View {
                                 ForEach(section.decks) { deck in
                                     DeckCard(deck: deck, count: repo.count(in: deck),
                                              locked: !store.isUnlocked(deck)) {
-                                        if store.isUnlocked(deck) { router.openSetup(deck) } else { router.openStore() }
+                                        if store.isUnlocked(deck) { router.openSetup(deck) } else { router.openStore(for: deck) }
                                     }
                                     .accessibilityIdentifier("deck.\(deck.rawValue)")
                                 }
@@ -56,6 +57,14 @@ struct HomeView: View {
                 }
             }
             .padding(.top, 8)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if store.showsAds && ads.started {
+                    BannerAdView()
+                        .frame(width: 320, height: 50)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("homeBanner")
+                }
+            }
             if showHowTo {
                 HowToView { showHowTo = false }
                     .transition(.move(edge: .bottom))

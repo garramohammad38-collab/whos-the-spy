@@ -17,6 +17,11 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: NO
     VERSIONING_SYSTEM: apple-generic
 
+packages:
+  GoogleMobileAds:
+    url: https://github.com/googleads/swift-package-manager-google-mobile-ads.git
+    from: 12.0.0
+
 targets:
   SpyGame:
     type: application
@@ -44,6 +49,12 @@ targets:
           UIImageRespectsSafeAreaInsets: true
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
+        GADApplicationIdentifier: "ca-app-pub-2654146296061226~9100711265"
+        NSUserTrackingUsageDescription: "بنستعمل هاد عشان تطلعلك إعلانات بتناسبك أكثر، وتضل اللعبة مجانية. This lets us show you more relevant ads and keep the game free."
+        SKAdNetworkItems:
+          - SKAdNetworkIdentifier: cstr6suwn9.skadnetwork
+    dependencies:
+      - package: GoogleMobileAds
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.garra.whosthespy

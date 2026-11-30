@@ -93,6 +93,8 @@ final class FlowUITests: XCTestCase {
         app.buttons["deck.games"].tap()
         XCTAssertTrue(app.buttons["subscribe.weekly"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["subscribe.monthly"].exists)
+        XCTAssertTrue(app.buttons["subscribe.nightpass"].exists)
+        XCTAssertTrue(app.buttons["subscribe.lifetime"].exists)
         XCTAssertTrue(app.buttons["restoreButton"].exists)
         snap("\(lang)-8-store")
     }

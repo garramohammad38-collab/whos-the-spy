@@ -11,10 +11,12 @@ enum Screen: Equatable {
 
 final class AppRouter: ObservableObject {
     @Published private(set) var screen: Screen = .home
+    /// The locked deck the player tapped (paywall offers "watch an ad to unlock it").
+    @Published private(set) var storeDeck: Deck?
     func openSetup(_ d: Deck) { screen = .setup(d) }
     func startMatch(_ d: Deck) { screen = .round(d) }
     func openSettings() { screen = .settings }
-    func openStore() { screen = .store }
+    func openStore(for deck: Deck? = nil) { storeDeck = deck; screen = .store }
     func goHome() { screen = .home }
 }
 
@@ -28,6 +30,7 @@ struct SpyGameApp: App {
     @StateObject private var settings: AppSettings
     @StateObject private var router = AppRouter()
     @StateObject private var store = StoreManager.shared
+    @StateObject private var ads = AdsManager.shared
 
     init() {
         let args = ProcessInfo.processInfo.arguments
@@ -54,7 +57,11 @@ struct SpyGameApp: App {
                 .environmentObject(settings)
                 .environmentObject(router)
                 .environmentObject(store)
-                .onAppear { store.start() }
+                .environmentObject(ads)
+                .onAppear {
+                    store.start()
+                    if AppFeatures.storeEnabled { ads.start() }
+                }
         }
     }
 }

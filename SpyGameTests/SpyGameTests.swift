@@ -113,6 +113,35 @@ final class AppTests: XCTestCase {
         for d in Deck.allCases { XCTAssertTrue(e.isUnlocked(d)) }
     }
 
+    func testNightPassAndLifetimeUnlockEverything() {
+        var e = Entitlements()
+        e.owned = [.nightPass]
+        XCTAssertTrue(e.hasAccess)
+        XCTAssertFalse(e.isSubscribed)
+        for d in Deck.allCases { XCTAssertTrue(e.isUnlocked(d)) }
+        e.owned = [.lifetime]
+        XCTAssertTrue(e.hasLifetime)
+        for d in Deck.allCases { XCTAssertTrue(e.isUnlocked(d)) }
+    }
+
+    func testPurchaseExpiry() {
+        let t0 = Date(timeIntervalSince1970: 1_000_000)
+        XCTAssertEqual(Entitlements.expiry(for: .nightPass, purchased: t0, expiration: nil),
+                       t0.addingTimeInterval(24 * 3600))
+        XCTAssertEqual(Entitlements.expiry(for: .lifetime, purchased: t0, expiration: nil), .distantFuture)
+        let end = t0.addingTimeInterval(7 * 86400)
+        XCTAssertEqual(Entitlements.expiry(for: .weekly, purchased: t0, expiration: end), end)
+    }
+
+    func testAdUnlockLastsOneHour() {
+        let m = AdUnlocks.adding(.games, to: [:], now: 100)
+        XCTAssertTrue(AdUnlocks.isActive(m, .games, now: 100 + 3599))
+        XCTAssertFalse(AdUnlocks.isActive(m, .games, now: 100 + 3601))
+        XCTAssertFalse(AdUnlocks.isActive(m, .movies, now: 200))
+        let m2 = AdUnlocks.adding(.movies, to: m, now: 5000)
+        XCTAssertNil(m2[Deck.games.rawValue])
+    }
+
     func testSubscriptionCacheExpiry() {
         let cache = [StoreProduct.monthly.rawValue: 1000.0, StoreProduct.weekly.rawValue: 10.0]
         XCTAssertEqual(Entitlements.activeFromCache(cache, now: 500), [.monthly])

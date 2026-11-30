@@ -2,7 +2,7 @@ import Foundation
 import StoreKit
 import UIKit
 
-/// StoreKit 2 subscriptions.
+/// StoreKit 2: night pass, subscriptions and lifetime, plus decks unlocked by rewarded ads.
 /// Products must exist in App Store Connect (see AppStore/in-app-purchases.md) and the
 /// Paid Apps Agreement must be active, otherwise `products` stays empty and the UI shows
 /// fallback prices with purchase buttons disabled.
@@ -18,7 +18,9 @@ final class StoreManager: ObservableObject {
 
     private let defaults: UserDefaults
     private var updatesTask: Task<Void, Never>?
+    @Published private(set) var adUnlocks: [String: TimeInterval] = [:]
     private static let subsCacheKey = "store.subscriptionExpiry"
+    private static let adUnlocksKey = "store.adUnlocks"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -28,6 +30,8 @@ final class StoreManager: ObservableObject {
         let cache = defaults.dictionary(forKey: Self.subsCacheKey) as? [String: TimeInterval] ?? [:]
         e.owned = Entitlements.activeFromCache(cache, now: now)
         entitlements = e
+        adUnlocks = (defaults.dictionary(forKey: Self.adUnlocksKey) as? [String: TimeInterval] ?? [:])
+            .filter { $0.value > now }
     }
 
     func start() {
@@ -60,9 +64,11 @@ final class StoreManager: ObservableObject {
         var cache: [String: TimeInterval] = [:]
         for await result in Transaction.currentEntitlements {
             guard case .verified(let t) = result, t.revocationDate == nil,
-                  StoreProduct(rawValue: t.productID) != nil else { continue }
-            let expiry = t.expirationDate ?? now.addingTimeInterval(3600)
-            if expiry > now { cache[t.productID] = expiry.timeIntervalSince1970 }
+                  let product = StoreProduct(rawValue: t.productID) else { continue }
+            let expiry = Entitlements.expiry(for: product, purchased: t.purchaseDate, expiration: t.expirationDate)
+            if expiry > now {
+                cache[t.productID] = max(cache[t.productID] ?? 0, expiry.timeIntervalSince1970)
+            }
         }
         entitlements.owned = Entitlements.activeFromCache(cache, now: now.timeIntervalSince1970)
         defaults.set(cache, forKey: Self.subsCacheKey)
@@ -72,6 +78,27 @@ final class StoreManager: ObservableObject {
 
     func isUnlocked(_ d: Deck) -> Bool {
         !AppFeatures.storeEnabled || entitlements.isUnlocked(d)
+            || AdUnlocks.isActive(adUnlocks, d, now: Date().timeIntervalSince1970)
+    }
+
+    /// Paid users (night pass, subscription, lifetime) never see ads.
+    var showsAds: Bool { AppFeatures.storeEnabled && !entitlements.hasAccess }
+
+    /// Called after the player finished watching a rewarded ad for a locked deck.
+    func unlockWithAd(_ d: Deck) {
+        adUnlocks = AdUnlocks.adding(d, to: adUnlocks, now: Date().timeIntervalSince1970)
+        defaults.set(adUnlocks, forKey: Self.adUnlocksKey)
+    }
+
+    /// Locked decks right now (shown on the paywall: "12 decks locked").
+    var lockedDeckCount: Int { Deck.allCases.filter { !isUnlocked($0) }.count }
+
+    /// End of the active night pass, if that is the only thing owned.
+    var nightPassEnds: Date? {
+        guard entitlements.owned.contains(.nightPass),
+              let t = (defaults.dictionary(forKey: Self.subsCacheKey) as? [String: TimeInterval])?[StoreProduct.nightPass.rawValue]
+        else { return nil }
+        return Date(timeIntervalSince1970: t)
     }
 
     func price(_ p: StoreProduct) -> String { products[p]?.displayPrice ?? p.fallbackPrice }
