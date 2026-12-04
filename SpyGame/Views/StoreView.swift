@@ -59,7 +59,7 @@ struct StoreView: View {
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .sticker(Color(hex: 0xCAFFBF), radius: 16)
                                     .accessibilityIdentifier("nightPassActive")
-                            } else if let deck = router.storeDeck, ads.enabled, store.showsAds {
+                            } else if AdsManager.rewardedUnlockEnabled, let deck = router.storeDeck, ads.enabled, store.showsAds {
                                 adUnlockButton(deck)
                             }
                             PlanCard(product: .nightPass, badge: t("store.nightpass.group"))

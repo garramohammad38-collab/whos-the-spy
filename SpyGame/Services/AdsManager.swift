@@ -27,6 +27,10 @@ final class AdsManager: NSObject, ObservableObject {
     /// Owner's decision (Dec 2026): breaks alternate — offer, then Google ad, then offer…
     static let interstitialEvery = 2
 
+    /// "Watch an ad to unlock a locked deck for an hour". Off — owner's decision (Dec 2026):
+    /// ads are only for the free decks; locked decks open only by paying.
+    static let rewardedUnlockEnabled = false
+
     @Published private(set) var rewardedReady = false
     @Published private(set) var started = false
     /// True while the night-pass offer sheet should be on screen (between rounds).
@@ -57,7 +61,7 @@ final class AdsManager: NSObject, ObservableObject {
             }
             MobileAds.shared.start()
             await loadInterstitial()
-            await loadRewarded()
+            if Self.rewardedUnlockEnabled { await loadRewarded() }
         }
     }
 
