@@ -59,7 +59,7 @@ final class AdsManager: NSObject, ObservableObject {
             if ATTrackingManager.trackingAuthorizationStatus == .notDetermined {
                 _ = await ATTrackingManager.requestTrackingAuthorization()
             }
-            MobileAds.shared.start()
+            _ = await MobileAds.shared.start()
             await loadInterstitial()
             if Self.rewardedUnlockEnabled { await loadRewarded() }
         }
