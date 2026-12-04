@@ -95,3 +95,17 @@ workflows:
       app_store_connect:
         auth: integration
         submit_to_testflight: false
+
+  ios-submit:
+    name: Submit 1.1 for App Review (owner said ارفع وابعث لابل, 5 Dec 2026)
+    max_build_duration: 50
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: RISHUI_ASC_KEY
+    environment:
+      vars: *env
+    scripts:
+      - name: Submit for review
+        script: |
+          pip3 install pyjwt cryptography || pip3 install --break-system-packages pyjwt cryptography
+          cd tools && python3 -u submit_review.py "$APP_STORE_APPLE_ID" 1.1 ../AppStore/whats-new-1.1.json
