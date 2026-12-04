@@ -467,18 +467,21 @@ struct ResultView: View {
             }
             HStack(spacing: 12) {
                 Button {
-                    ads.roundFinished(showAds: store.showsAds) { router.goHome() }
+                    ads.roundFinished(showAds: store.showsAds, canOffer: store.storeAvailable) { router.goHome() }
                 } label: { Text(t("result.home")).frame(maxWidth: .infinity) }
                     .buttonStyle(GhostButtonStyle())
                     .accessibilityIdentifier("homeButton")
                 Button {
-                    ads.roundFinished(showAds: store.showsAds) { game.nextRound() }
+                    ads.roundFinished(showAds: store.showsAds, canOffer: store.storeAvailable) { game.nextRound() }
                 } label: {
                     Text("🔁 \(t("result.next"))").frame(maxWidth: .infinity).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .accessibilityIdentifier("nextRoundButton")
             }
+        }
+        .sheet(isPresented: $ads.offerPending, onDismiss: { ads.finishOffer() }) {
+            NightOfferView()
         }
     }
 

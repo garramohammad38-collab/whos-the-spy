@@ -130,6 +130,9 @@ S = {
 'result.next': ('جولة جديدة', 'Next round'),
 'store.benefit.decks': ('كل الأقسام: ألعاب، أسماء مشهورة، دول، أكلات، مهن، مشاهير، أفلام، كرتون وكرة القدم', 'Every deck: games, famous names, countries, food, jobs, celebrities, movies, cartoons and football'),
 'store.benefit.words': ('أكثر من 1000 كلمة، يعني جولات بدون تكرار', '1,000+ words, so rounds never repeat'),
+'offer.title': ('بدكم تكمّلوا السهرة بدون إعلانات؟', 'Keep the party going with no ads?'),
+'offer.body': ('باقة السهرة بتفتحلكم كل الأقسام وبتشيل الإعلانات 24 ساعة. واحد بيدفع والشلة كلها بتلعب.', 'The night pass unlocks every deck and removes ads for 24 hours. One pays, the whole group plays.'),
+'offer.later': ('مش هلأ، كمّلوا', 'Not now, keep playing'),
 }
 INFO = {
 'CFBundleDisplayName': ('مين الجاسوس؟', 'مين الجاسوس؟'),

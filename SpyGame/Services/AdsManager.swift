@@ -23,11 +23,14 @@ final class AdsManager: NSObject, ObservableObject {
         #endif
     }
 
-    /// One interstitial every this many finished rounds (never mid-round).
+    /// A break (night-pass offer or interstitial) every this many finished rounds (never mid-round).
+    /// Owner's decision (Dec 2026): breaks alternate — offer, then Google ad, then offer…
     static let interstitialEvery = 2
 
     @Published private(set) var rewardedReady = false
     @Published private(set) var started = false
+    /// True while the night-pass offer sheet should be on screen (between rounds).
+    @Published var offerPending = false
 
     /// Off for UI tests / screenshots.
     var enabled = !ProcessInfo.processInfo.arguments.contains("-uiTesting")
@@ -36,6 +39,9 @@ final class AdsManager: NSObject, ObservableObject {
     private var rewarded: RewardedAd?
     private var roundsSinceAd = 0
     private var afterInterstitial: (() -> Void)?
+    private var afterOffer: (() -> Void)?
+    /// Next break shows the night-pass offer (first break) — flips after each offer / ad.
+    private var offerNext = true
     private var afterRewarded: ((Bool) -> Void)?
     private var earnedReward = false
 
@@ -57,17 +63,36 @@ final class AdsManager: NSObject, ObservableObject {
 
     // MARK: - Interstitial (between rounds)
 
-    /// Call when a round's result screen is left. Shows an ad every `interstitialEvery` rounds, then runs `then`.
-    func roundFinished(showAds: Bool, then: @escaping () -> Void) {
+    /// Call when a round's result screen is left. Every `interstitialEvery` rounds there is a break that
+    /// alternates between the night-pass offer and a Google interstitial; then `then` runs.
+    /// `canOffer` is false when the store has no products (offer would have no working buy button).
+    func roundFinished(showAds: Bool, canOffer: Bool = true, then: @escaping () -> Void) {
         guard enabled, showAds else { then(); return }
         roundsSinceAd += 1
-        guard roundsSinceAd >= Self.interstitialEvery, let ad = interstitial, let root = Self.topViewController() else {
+        guard roundsSinceAd >= Self.interstitialEvery else { then(); return }
+        if offerNext && canOffer {
+            roundsSinceAd = 0
+            offerNext = false
+            afterOffer = then
+            offerPending = true
+            return
+        }
+        guard let ad = interstitial, let root = Self.topViewController() else {
             then(); return
         }
         roundsSinceAd = 0
+        offerNext = true
         afterInterstitial = then
         interstitial = nil
         ad.present(from: root)
+    }
+
+    /// Called when the offer sheet closes (bought or "later"): continues to the next round / home.
+    func finishOffer() {
+        offerPending = false
+        let then = afterOffer
+        afterOffer = nil
+        then?()
     }
 
     private func loadInterstitial() async {
