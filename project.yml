@@ -50,7 +50,6 @@ targets:
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         GADApplicationIdentifier: "ca-app-pub-2654146296061226~9100711265"
-        NSUserTrackingUsageDescription: "بنستعمل هاد عشان تطلعلك إعلانات بتناسبك أكثر، وتضل اللعبة مجانية. This lets us show you more relevant ads and keep the game free."
         SKAdNetworkItems:
           - SKAdNetworkIdentifier: cstr6suwn9.skadnetwork
     dependencies:

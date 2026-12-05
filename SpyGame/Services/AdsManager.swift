@@ -1,6 +1,5 @@
 import SwiftUI
 import UIKit
-import AppTrackingTransparency
 import GoogleMobileAds
 
 /// Google AdMob: rewarded ad on locked decks, interstitial between rounds, banner on Home.
@@ -49,16 +48,12 @@ final class AdsManager: NSObject, ObservableObject {
     private var afterRewarded: ((Bool) -> Void)?
     private var earnedReward = false
 
-    /// Asks for tracking permission (Apple's ATT prompt) once, then starts the SDK and preloads ads.
+    /// Starts the SDK and preloads ads. No tracking prompt (ATT) — owner's decision (Dec 2026):
+    /// App Privacy says the app does not track, so Google serves non-tracking ads.
     func start() {
         guard enabled, !started else { return }
         started = true
         Task { @MainActor in
-            // The ATT prompt only shows while the app is active; give the first screen a moment.
-            try? await Task.sleep(nanoseconds: 1_000_000_000)
-            if ATTrackingManager.trackingAuthorizationStatus == .notDetermined {
-                _ = await ATTrackingManager.requestTrackingAuthorization()
-            }
             _ = await MobileAds.shared.start()
             await loadInterstitial()
             if Self.rewardedUnlockEnabled { await loadRewarded() }
