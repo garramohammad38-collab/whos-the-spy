@@ -109,3 +109,17 @@ workflows:
         script: |
           pip3 install pyjwt cryptography || pip3 install --break-system-packages pyjwt cryptography
           cd tools && python3 -u submit_review.py "$APP_STORE_APPLE_ID" 1.1 ../AppStore/whats-new-1.1.json
+
+  ios-privacy-probe:
+    name: Read App Privacy answers (read-only)
+    max_build_duration: 10
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: RISHUI_ASC_KEY
+    environment:
+      vars: *env
+    scripts:
+      - name: Probe
+        script: |
+          pip3 install pyjwt cryptography || pip3 install --break-system-packages pyjwt cryptography
+          cd tools && python3 -u privacy_probe.py "$APP_STORE_APPLE_ID"
